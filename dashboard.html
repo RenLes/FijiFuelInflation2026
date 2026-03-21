@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gavidi's Protocol 2026 – Live Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        :root {
+            --bg: #0f1923;
+            --card: #1a2733;
+            --border: #2a3a4a;
+            --accent: #00b4d8;
+            --green: #00e676;
+            --red: #ff5252;
+            --yellow: #ffd740;
+            --text: #e0e6ed;
+            --muted: #7a8a9a;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+        }
+        header {
+            background: linear-gradient(135deg, #003366, #00b4d8);
+            padding: 1.2rem 2rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        header .logo-area { display: flex; align-items: center; gap: 1rem; }
+        header .logo-area img { height: 50px; border-radius: 6px; }
+        header h1 { font-size: 1.3rem; font-weight: 700; color: white; }
+        header .status {
+            display: flex; align-items: center; gap: 0.5rem;
+            font-size: 0.85rem; color: white;
+        }
+        .pulse {
+            width: 10px; height: 10px; border-radius: 50%;
+            background: var(--green);
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+        .container { max-width: 1200px; margin: 0 auto; padding: 1.5rem; }
+
+        /* Metric cards row */
+        .metrics {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+        .metric {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 1rem;
+            text-align: center;
+            transition: border-color 0.3s;
+        }
+        .metric:hover { border-color: var(--accent); }
+        .metric .value {
+            font-size: 1.8rem;
+            font-weight: 700;
+            color: var(--accent);
+            margin: 0.3rem 0;
+        }
+        .metric .value.green { color: var(--green); }
+        .metric .value.red { color: var(--red); }
+        .metric .value.yellow { color: var(--yellow); }
+        .metric .label { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+        .metric .sublabel { font-size: 0.65rem; color: var(--muted); margin-top: 0.2rem; }
+
+        /* Charts grid */
+        .charts {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+        .chart-card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 1.2rem;
+        }
+        .chart-card h3 {
+            font-size: 0.85rem;
+            color: var(--accent);
+            margin-bottom: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        .chart-card canvas { width: 100% !important; }
+
+        /* Price ticker */
+        .price-ticker {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+        .ticker-item {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 0.8rem;
+        }
+        .ticker-icon {
+            width: 40px; height: 40px;
+            border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 1.2rem;
+            background: rgba(0,180,216,0.15);
+        }
+        .ticker-data .price { font-size: 1.2rem; font-weight: 700; }
+        .ticker-data .name { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; }
+        .ticker-data .change { font-size: 0.75rem; }
+        .ticker-data .change.up { color: var(--red); }
+        .ticker-data .change.down { color: var(--green); }
+
+        /* Log console */
+        .console {
+            background: #0a0e14;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 1rem;
+            max-height: 200px;
+            overflow-y: auto;
+            font-size: 0.75rem;
+            line-height: 1.6;
+            color: var(--green);
+        }
+        .console .log-warn { color: var(--yellow); }
+        .console .log-err { color: var(--red); }
+        .console .log-time { color: var(--muted); }
+
+        /* Countdown bar */
+        .countdown-bar {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 0.6rem 1rem;
+            margin-bottom: 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            font-size: 0.8rem;
+        }
+        .countdown-bar .bar-track {
+            flex: 1; height: 6px;
+            background: var(--border);
+            border-radius: 3px;
+            overflow: hidden;
+        }
+        .countdown-bar .bar-fill {
+            height: 100%;
+            background: var(--accent);
+            border-radius: 3px;
+            transition: width 1s linear;
+        }
+
+        @media (max-width: 768px) {
+            .charts { grid-template-columns: 1fr; }
+            .price-ticker { grid-template-columns: repeat(2, 1fr); }
+            .metrics { grid-template-columns: repeat(2, 1fr); }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="logo-area">
+            <img src="GPLogo.jpg" alt="GP Logo">
+            <div>
+                <h1>Gavidi's Protocol 2026</h1>
+                <div style="font-size:0.75rem;opacity:0.8;">Fiji Fuel Inflation – Live Dashboard</div>
+            </div>
+        </div>
+        <div class="status">
+            <div class="pulse" id="statusDot"></div>
+            <span id="statusText">Connecting...</span>
+        </div>
+    </header>
+
+    <div class="container">
+        <!-- Countdown to next cycle -->
+        <div class="countdown-bar">
+            <span>Next cycle:</span>
+            <div class="bar-track"><div class="bar-fill" id="countdownFill" style="width:0%"></div></div>
+            <span id="countdownText">20s</span>
+        </div>
+
+        <!-- Live fuel prices -->
+        <div class="price-ticker">
+            <div class="ticker-item">
+                <div class="ticker-icon">&#9981;</div>
+                <div class="ticker-data">
+                    <div class="name">Petrol</div>
+                    <div class="price" id="tPetrol">--</div>
+                    <div class="change" id="tPetrolChg">--</div>
+                </div>
+            </div>
+            <div class="ticker-item">
+                <div class="ticker-icon">&#9951;</div>
+                <div class="ticker-data">
+                    <div class="name">Diesel</div>
+                    <div class="price" id="tDiesel">--</div>
+                    <div class="change" id="tDieselChg">--</div>
+                </div>
+            </div>
+            <div class="ticker-item">
+                <div class="ticker-icon">&#128293;</div>
+                <div class="ticker-data">
+                    <div class="name">Kerosene</div>
+                    <div class="price" id="tKerosene">--</div>
+                    <div class="change" id="tKeroseneChg">--</div>
+                </div>
+            </div>
+            <div class="ticker-item">
+                <div class="ticker-icon">&#9889;</div>
+                <div class="ticker-data">
+                    <div class="name">LPG</div>
+                    <div class="price" id="tLPG">--</div>
+                    <div class="change" id="tLPGChg">--</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Key metrics -->
+        <div class="metrics">
+            <div class="metric">
+                <div class="label">CPI Impact</div>
+                <div class="value" id="mCPI">--</div>
+                <div class="sublabel">Headline inflation %</div>
+            </div>
+            <div class="metric">
+                <div class="label">MC Mean</div>
+                <div class="value green" id="mMean">--</div>
+                <div class="sublabel">Monte Carlo mean</div>
+            </div>
+            <div class="metric">
+                <div class="label">MC Std Dev</div>
+                <div class="value yellow" id="mStd">--</div>
+                <div class="sublabel">Volatility</div>
+            </div>
+            <div class="metric">
+                <div class="label">95% CI Low</div>
+                <div class="value green" id="mCILow">--</div>
+                <div class="sublabel">Lower bound</div>
+            </div>
+            <div class="metric">
+                <div class="label">95% CI High</div>
+                <div class="value red" id="mCIHigh">--</div>
+                <div class="sublabel">Upper bound</div>
+            </div>
+            <div class="metric">
+                <div class="label">FJD/USD</div>
+                <div class="value" id="mFX">--</div>
+                <div class="sublabel">Exchange rate</div>
+            </div>
+            <div class="metric">
+                <div class="label">Iterations</div>
+                <div class="value" id="mIter">--</div>
+                <div class="sublabel">Per cycle</div>
+            </div>
+            <div class="metric">
+                <div class="label">Cycles Run</div>
+                <div class="value green" id="mCycles">0</div>
+                <div class="sublabel">Total experiments</div>
+            </div>
+        </div>
+
+        <!-- Charts -->
+        <div class="charts">
+            <div class="chart-card">
+                <h3>CPI Mean Over Time</h3>
+                <canvas id="cpiChart" height="200"></canvas>
+            </div>
+            <div class="chart-card">
+                <h3>Fuel Price Tracker</h3>
+                <canvas id="priceChart" height="200"></canvas>
+            </div>
+            <div class="chart-card">
+                <h3>95% Confidence Interval Band</h3>
+                <canvas id="ciChart" height="200"></canvas>
+            </div>
+            <div class="chart-card">
+                <h3>Volatility (Std Dev)</h3>
+                <canvas id="volChart" height="200"></canvas>
+            </div>
+        </div>
+
+        <!-- Console log -->
+        <div class="console" id="consoleLog">
+            <span class="log-time">[--:--:--]</span> Dashboard initializing...
+        </div>
+    </div>
+
+    <script>
+        const API = 'http://localhost:8000';
+        const CYCLE = 20;
+        let cycleCount = 0;
+        let lastPrices = {};
+        let countdownStart = Date.now();
+
+        // Chart data stores
+        const MAX_POINTS = 60;
+        const history = {
+            labels: [],
+            cpi: [],
+            ciLow: [],
+            ciHigh: [],
+            std: [],
+            petrol: [],
+            diesel: [],
+            kerosene: [],
+            lpg: [],
+        };
+
+        // Chart.js defaults
+        Chart.defaults.color = '#7a8a9a';
+        Chart.defaults.borderColor = '#2a3a4a';
+        Chart.defaults.font.family = "'SF Mono', 'Consolas', monospace";
+        Chart.defaults.font.size = 10;
+
+        // CPI chart
+        const cpiChart = new Chart(document.getElementById('cpiChart'), {
+            type: 'line',
+            data: {
+                labels: [],
+                datasets: [{
+                    label: 'CPI Mean %',
+                    data: [],
+                    borderColor: '#00b4d8',
+                    backgroundColor: 'rgba(0,180,216,0.1)',
+                    fill: true,
+                    tension: 0.3,
+                    pointRadius: 3,
+                    borderWidth: 2,
+                }]
+            },
+            options: { responsive: true, plugins: { legend: { display: false } }, scales: { y: { grid: { color: '#1a2733' } } } }
+        });
+
+        // Price chart
+        const priceChart = new Chart(document.getElementById('priceChart'), {
+            type: 'line',
+            data: {
+                labels: [],
+                datasets: [
+                    { label: 'Petrol', data: [], borderColor: '#ff5252', borderWidth: 2, tension: 0.3, pointRadius: 2 },
+                    { label: 'Diesel', data: [], borderColor: '#ffd740', borderWidth: 2, tension: 0.3, pointRadius: 2 },
+                    { label: 'Kerosene', data: [], borderColor: '#00e676', borderWidth: 2, tension: 0.3, pointRadius: 2 },
+                    { label: 'LPG', data: [], borderColor: '#aa66cc', borderWidth: 2, tension: 0.3, pointRadius: 2 },
+                ]
+            },
+            options: { responsive: true, plugins: { legend: { position: 'bottom', labels: { boxWidth: 12 } } }, scales: { y: { grid: { color: '#1a2733' } } } }
+        });
+
+        // CI band chart
+        const ciChart = new Chart(document.getElementById('ciChart'), {
+            type: 'line',
+            data: {
+                labels: [],
+                datasets: [
+                    { label: '95% High', data: [], borderColor: '#ff5252', backgroundColor: 'rgba(255,82,82,0.1)', fill: '+1', borderWidth: 1, tension: 0.3, pointRadius: 0 },
+                    { label: '95% Low', data: [], borderColor: '#00e676', backgroundColor: 'rgba(0,230,118,0.1)', fill: false, borderWidth: 1, tension: 0.3, pointRadius: 0 },
+                    { label: 'Mean', data: [], borderColor: '#00b4d8', borderWidth: 2, tension: 0.3, pointRadius: 2, borderDash: [5, 3] },
+                ]
+            },
+            options: { responsive: true, plugins: { legend: { position: 'bottom', labels: { boxWidth: 12 } } }, scales: { y: { grid: { color: '#1a2733' } } } }
+        });
+
+        // Volatility chart
+        const volChart = new Chart(document.getElementById('volChart'), {
+            type: 'bar',
+            data: {
+                labels: [],
+                datasets: [{
+                    label: 'Std Dev',
+                    data: [],
+                    backgroundColor: 'rgba(255,215,64,0.6)',
+                    borderColor: '#ffd740',
+                    borderWidth: 1,
+                }]
+            },
+            options: { responsive: true, plugins: { legend: { display: false } }, scales: { y: { grid: { color: '#1a2733' } } } }
+        });
+
+        function timeLabel() {
+            return new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        }
+
+        function log(msg, type = '') {
+            const el = document.getElementById('consoleLog');
+            const cls = type === 'warn' ? 'log-warn' : type === 'err' ? 'log-err' : '';
+            el.innerHTML += `\n<span class="log-time">[${timeLabel()}]</span> <span class="${cls}">${msg}</span>`;
+            el.scrollTop = el.scrollHeight;
+        }
+
+        function updateChange(elId, current, previous) {
+            const el = document.getElementById(elId);
+            if (!previous) { el.textContent = '--'; return; }
+            const diff = current - previous;
+            const pct = ((diff / previous) * 100).toFixed(2);
+            const sign = diff >= 0 ? '+' : '';
+            el.textContent = `${sign}${pct}%`;
+            el.className = `change ${diff >= 0 ? 'up' : 'down'}`;
+        }
+
+        function pushData(arr, val) {
+            arr.push(val);
+            if (arr.length > MAX_POINTS) arr.shift();
+        }
+
+        async function fetchData() {
+            try {
+                const [pricesRes, resultsRes] = await Promise.all([
+                    fetch(`${API}/prices`),
+                    fetch(`${API}/results`)
+                ]);
+                const prices = await pricesRes.json();
+                const results = await resultsRes.json();
+
+                if (results.mc_mean_cpi === undefined) {
+                    log('Waiting for first experiment cycle...', 'warn');
+                    return;
+                }
+
+                cycleCount++;
+                const t = timeLabel();
+
+                // Update price tickers
+                document.getElementById('tPetrol').textContent = `$${prices.petrol.toFixed(2)}`;
+                document.getElementById('tDiesel').textContent = `$${prices.diesel.toFixed(2)}`;
+                document.getElementById('tKerosene').textContent = `$${prices.kerosene.toFixed(2)}`;
+                document.getElementById('tLPG').textContent = `$${prices.lpg.toFixed(2)}`;
+
+                updateChange('tPetrolChg', prices.petrol, lastPrices.petrol);
+                updateChange('tDieselChg', prices.diesel, lastPrices.diesel);
+                updateChange('tKeroseneChg', prices.kerosene, lastPrices.kerosene);
+                updateChange('tLPGChg', prices.lpg, lastPrices.lpg);
+                lastPrices = { ...prices };
+
+                // Update metrics
+                document.getElementById('mCPI').textContent = results.mc_mean_cpi.toFixed(2) + '%';
+                document.getElementById('mMean').textContent = results.mc_mean_cpi.toFixed(4);
+                document.getElementById('mStd').textContent = results.mc_std.toFixed(4);
+                document.getElementById('mCILow').textContent = results.ci_95[0].toFixed(3);
+                document.getElementById('mCIHigh').textContent = results.ci_95[1].toFixed(3);
+                document.getElementById('mFX').textContent = prices.fjd_usd.toFixed(4);
+                document.getElementById('mIter').textContent = results.mc_iterations.toLocaleString();
+                document.getElementById('mCycles').textContent = cycleCount;
+
+                // Push to history
+                pushData(history.labels, t);
+                pushData(history.cpi, results.mc_mean_cpi);
+                pushData(history.ciLow, results.ci_95[0]);
+                pushData(history.ciHigh, results.ci_95[1]);
+                pushData(history.std, results.mc_std);
+                pushData(history.petrol, prices.petrol);
+                pushData(history.diesel, prices.diesel);
+                pushData(history.kerosene, prices.kerosene);
+                pushData(history.lpg, prices.lpg);
+
+                // Update CPI chart
+                cpiChart.data.labels = [...history.labels];
+                cpiChart.data.datasets[0].data = [...history.cpi];
+                cpiChart.update('none');
+
+                // Update price chart
+                priceChart.data.labels = [...history.labels];
+                priceChart.data.datasets[0].data = [...history.petrol];
+                priceChart.data.datasets[1].data = [...history.diesel];
+                priceChart.data.datasets[2].data = [...history.kerosene];
+                priceChart.data.datasets[3].data = [...history.lpg];
+                priceChart.update('none');
+
+                // Update CI chart
+                ciChart.data.labels = [...history.labels];
+                ciChart.data.datasets[0].data = [...history.ciHigh];
+                ciChart.data.datasets[1].data = [...history.ciLow];
+                ciChart.data.datasets[2].data = [...history.cpi];
+                ciChart.update('none');
+
+                // Update volatility chart
+                volChart.data.labels = [...history.labels];
+                volChart.data.datasets[0].data = [...history.std];
+                volChart.update('none');
+
+                // Status
+                document.getElementById('statusDot').style.background = '#00e676';
+                document.getElementById('statusText').textContent = `Live | Cycle #${cycleCount} | ${t}`;
+
+                log(`Cycle #${cycleCount}: CPI=${results.mc_mean_cpi.toFixed(4)}% | CI=[${results.ci_95[0].toFixed(3)}, ${results.ci_95[1].toFixed(3)}] | Petrol=$${prices.petrol}`);
+
+                countdownStart = Date.now();
+
+            } catch (err) {
+                document.getElementById('statusDot').style.background = '#ff5252';
+                document.getElementById('statusText').textContent = 'Disconnected';
+                log(`Connection error: ${err.message}`, 'err');
+            }
+        }
+
+        // Countdown bar
+        function updateCountdown() {
+            const elapsed = (Date.now() - countdownStart) / 1000;
+            const remaining = Math.max(0, CYCLE - elapsed);
+            const pct = Math.min(100, (elapsed / CYCLE) * 100);
+            document.getElementById('countdownFill').style.width = pct + '%';
+            document.getElementById('countdownText').textContent = Math.ceil(remaining) + 's';
+            requestAnimationFrame(updateCountdown);
+        }
+
+        // Initial fetch + interval
+        fetchData();
+        setInterval(fetchData, CYCLE * 1000);
+        updateCountdown();
+    </script>
+</body>
+</html>
