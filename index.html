@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fiji Fuel Inflation Calculator 2026</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <style>
+        :root {
+            --primary: #003366;
+            --accent: #0077b6;
+            --bg: #f4f6f8;
+            --card: #ffffff;
+            --text: #1a1a2e;
+            --border: #d0d7de;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.6;
+        }
+        header {
+            background: var(--primary);
+            color: white;
+            padding: 1.5rem 2rem;
+            text-align: center;
+        }
+        header h1 { font-size: 1.8rem; font-weight: 700; }
+        header p { opacity: 0.85; margin-top: 0.3rem; font-size: 0.95rem; }
+        .container { max-width: 960px; margin: 2rem auto; padding: 0 1rem; }
+        .card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+        .card h2 {
+            font-size: 1.15rem;
+            color: var(--primary);
+            margin-bottom: 1rem;
+            border-bottom: 2px solid var(--accent);
+            padding-bottom: 0.4rem;
+        }
+        .slider-group { margin-bottom: 1.2rem; }
+        .slider-group label {
+            display: flex;
+            justify-content: space-between;
+            font-weight: 600;
+            margin-bottom: 0.3rem;
+            font-size: 0.9rem;
+        }
+        .slider-group label span { color: var(--accent); font-weight: 700; }
+        input[type="range"] {
+            width: 100%;
+            accent-color: var(--accent);
+            cursor: pointer;
+        }
+        .results-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+        }
+        .result-item {
+            background: var(--bg);
+            border-radius: 6px;
+            padding: 1rem;
+            text-align: center;
+        }
+        .result-item .value {
+            font-size: 1.6rem;
+            font-weight: 700;
+            color: var(--accent);
+        }
+        .result-item .label {
+            font-size: 0.8rem;
+            color: #666;
+            margin-top: 0.2rem;
+        }
+        .live-prices {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 0.8rem;
+        }
+        .price-tag {
+            background: linear-gradient(135deg, var(--primary), var(--accent));
+            color: white;
+            border-radius: 6px;
+            padding: 0.8rem 1rem;
+            text-align: center;
+        }
+        .price-tag .fuel-name { font-size: 0.85rem; opacity: 0.9; }
+        .price-tag .fuel-price { font-size: 1.4rem; font-weight: 700; }
+        .btn {
+            background: var(--accent);
+            color: white;
+            border: none;
+            padding: 0.7rem 1.5rem;
+            border-radius: 6px;
+            font-size: 0.95rem;
+            cursor: pointer;
+            font-weight: 600;
+            transition: background 0.2s;
+        }
+        .btn:hover { background: var(--primary); }
+        .btn-group { display: flex; gap: 0.8rem; flex-wrap: wrap; margin-top: 1rem; }
+        #simulationLog {
+            background: #1a1a2e;
+            color: #90ee90;
+            font-family: 'Courier New', monospace;
+            font-size: 0.8rem;
+            padding: 1rem;
+            border-radius: 6px;
+            max-height: 220px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            margin-top: 1rem;
+        }
+        .status-bar {
+            background: var(--primary);
+            color: white;
+            text-align: center;
+            padding: 0.5rem;
+            font-size: 0.8rem;
+            position: fixed;
+            bottom: 0;
+            width: 100%;
+            opacity: 0.9;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>Fiji Fuel Inflation Calculator 2026</h1>
+        <p>Econometric analysis of fuel price pass-through effects on Fijian consumer inflation</p>
+    </header>
+
+    <div class="container">
+        <div class="card">
+            <h2>Live Fuel Prices (FJD/Litre)</h2>
+            <div class="live-prices" id="livePrices">
+                <div class="price-tag">
+                    <div class="fuel-name">Unleaded Petrol</div>
+                    <div class="fuel-price" id="livePetrol">$3.14</div>
+                </div>
+                <div class="price-tag">
+                    <div class="fuel-name">Diesel</div>
+                    <div class="fuel-price" id="liveDiesel">$2.89</div>
+                </div>
+                <div class="price-tag">
+                    <div class="fuel-name">Kerosene</div>
+                    <div class="fuel-price" id="liveKerosene">$2.67</div>
+                </div>
+                <div class="price-tag">
+                    <div class="fuel-name">LPG (per kg)</div>
+                    <div class="fuel-price" id="liveLPG">$3.42</div>
+                </div>
+            </div>
+            <p style="margin-top:0.6rem;font-size:0.75rem;color:#888;">Prices update from server every 20s cycle</p>
+        </div>
+
+        <div class="card">
+            <h2>Simulation Parameters</h2>
+            <div class="slider-group">
+                <label>Petrol Price (FJD/L): <span id="petrolVal">3.14</span></label>
+                <input type="range" id="petrolPrice" min="1.50" max="6.00" step="0.01" value="3.14">
+            </div>
+            <div class="slider-group">
+                <label>Diesel Price (FJD/L): <span id="dieselVal">2.89</span></label>
+                <input type="range" id="dieselPrice" min="1.50" max="6.00" step="0.01" value="2.89">
+            </div>
+            <div class="slider-group">
+                <label>Global Crude (USD/bbl): <span id="crudeVal">82</span></label>
+                <input type="range" id="crudePrice" min="40" max="150" step="1" value="82">
+            </div>
+            <div class="slider-group">
+                <label>FJD/USD Exchange Rate: <span id="fxVal">2.24</span></label>
+                <input type="range" id="fxRate" min="1.80" max="3.00" step="0.01" value="2.24">
+            </div>
+            <div class="slider-group">
+                <label>Monte Carlo Iterations: <span id="iterVal">10000</span></label>
+                <input type="range" id="iterations" min="1000" max="100000" step="1000" value="10000">
+            </div>
+            <div class="slider-group">
+                <label>Govt. Fuel Levy (%): <span id="levyVal">15</span></label>
+                <input type="range" id="fuelLevy" min="0" max="40" step="1" value="15">
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>Econometric Results</h2>
+            <div class="results-grid">
+                <div class="result-item">
+                    <div class="value" id="cpiImpact">--</div>
+                    <div class="label">CPI Impact (%)</div>
+                </div>
+                <div class="result-item">
+                    <div class="value" id="passThrough">--</div>
+                    <div class="label">Pass-Through Rate</div>
+                </div>
+                <div class="result-item">
+                    <div class="value" id="mcMean">--</div>
+                    <div class="label">MC Mean Inflation (%)</div>
+                </div>
+                <div class="result-item">
+                    <div class="value" id="mc95CI">--</div>
+                    <div class="label">95% CI</div>
+                </div>
+                <div class="result-item">
+                    <div class="value" id="elasticity">--</div>
+                    <div class="label">Price Elasticity</div>
+                </div>
+                <div class="result-item">
+                    <div class="value" id="fiscalCost">--</div>
+                    <div class="label">Fiscal Cost (FJD M)</div>
+                </div>
+            </div>
+            <div class="btn-group">
+                <button class="btn" onclick="runSimulation()">Run Monte Carlo</button>
+                <button class="btn" onclick="exportPDF()" style="background:#003366;">Export Economics Paper (PDF)</button>
+            </div>
+            <div id="simulationLog"></div>
+        </div>
+    </div>
+
+    <div class="status-bar" id="statusBar">Ready | Server: disconnected</div>
+
+    <script src="script.js"></script>
+</body>
+</html>
