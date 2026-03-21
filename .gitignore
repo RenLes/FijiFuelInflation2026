@@ -1,0 +1,8 @@
+.env
+*.log
+__pycache__/
+*.pyc
+experiment_config.json
+experiment_results.json
+server.pid
+*.tmp
